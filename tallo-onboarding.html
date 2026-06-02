@@ -402,6 +402,32 @@
   .nav-tab:hover { color: var(--white); }
   .nav-tab.active { color: var(--white); border-bottom-color: var(--accent); }
 
+  /* ── SYNC MASTERS VIEW ── */
+  .sync-section { background:var(--white); border:1px solid var(--border); border-radius:10px; padding:20px 24px; margin-bottom:20px; }
+  .sync-section h3 { font-size:.95rem; font-weight:700; color:var(--primary); margin-bottom:4px; }
+  .sync-section .section-desc { font-size:.8rem; color:var(--muted); margin-bottom:16px; }
+  .biz-table { width:100%; border-collapse:collapse; font-size:.82rem; }
+  .biz-table th { background:var(--light); text-align:left; padding:8px 10px; font-weight:600; color:var(--muted); border-bottom:2px solid var(--border); }
+  .biz-table td { padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:middle; }
+  .biz-table tr:last-child td { border-bottom:none; }
+  .biz-table input[type=password], .biz-table input[type=text] { width:100%; padding:5px 8px; border:1px solid var(--border); border-radius:5px; font-size:.8rem; }
+  .biz-table input:focus { outline:none; border-color:var(--primary); }
+  .master-table { width:100%; border-collapse:collapse; font-size:.82rem; margin-top:8px; }
+  .master-table th { background:var(--light); text-align:left; padding:7px 10px; font-weight:600; color:var(--muted); border-bottom:2px solid var(--border); }
+  .master-table td { padding:6px 10px; border-bottom:1px solid #eef0f4; vertical-align:middle; }
+  .master-table input { width:100%; padding:4px 7px; border:1px solid var(--border); border-radius:4px; font-size:.8rem; }
+  .btn-rm { background:none; border:none; color:var(--danger); cursor:pointer; font-size:1rem; padding:2px 6px; }
+  .btn-add-row { background:none; border:1px dashed var(--border); color:var(--primary); cursor:pointer; font-size:.8rem; padding:6px 14px; border-radius:6px; margin-top:8px; width:100%; }
+  .btn-add-row:hover { background:var(--light); }
+  .sync-log { background:#0d1117; color:#c9d1d9; border-radius:8px; padding:14px 18px; font-family:monospace; font-size:.78rem; min-height:80px; max-height:220px; overflow-y:auto; margin-top:12px; white-space:pre-wrap; }
+  .sync-log .ok  { color:#3fb950; }
+  .sync-log .err { color:#f85149; }
+  .sync-log .info{ color:#58a6ff; }
+  .btn-sync { background:var(--success); color:#fff; border:none; padding:10px 28px; border-radius:7px; font-size:.9rem; font-weight:600; cursor:pointer; }
+  .btn-sync:hover { background:#1b5e20; }
+  .btn-sync:disabled { opacity:.5; cursor:not-allowed; }
+  .key-saved { font-size:.7rem; color:var(--success); margin-left:6px; }
+
   /* ── STATS BAR ── */
   .stats-bar {
     display: grid;
@@ -535,6 +561,7 @@
 <div class="app-nav">
   <div class="nav-tab active" id="nav-dashboard" onclick="switchView('dashboard')">🏠 Dashboard</div>
   <div class="nav-tab" id="nav-onboard" onclick="switchView('onboard')">➕ New Client</div>
+  <div class="nav-tab" id="nav-sync" onclick="switchView('sync')">🔄 Sync Masters</div>
 </div>
 
 <!-- ══════════════════════ DASHBOARD VIEW ══════════════════════ -->
@@ -585,6 +612,62 @@
 
 </div>
 </div><!-- /view-dashboard -->
+
+<!-- ══════════════════════ SYNC MASTERS VIEW ══════════════════════ -->
+<div id="view-sync" style="display:none">
+<div class="container">
+
+  <!-- BUSINESSES -->
+  <div class="sync-section">
+    <h3>📋 Select Target Businesses</h3>
+    <p class="section-desc">Check the businesses you want to sync to. Each business needs its own API key (Settings → Access Tokens inside that business).</p>
+    <div id="syncBizContainer"><div class="spinner"><div class="spin"></div> Loading businesses…</div></div>
+    <button class="btn btn-sm btn-primary" style="margin-top:10px" onclick="loadSyncBusinesses()">↻ Reload</button>
+    <button class="btn btn-sm" style="margin-top:10px;margin-left:8px" onclick="selectAllSyncBiz(true)">☑ All</button>
+    <button class="btn btn-sm" style="margin-top:10px;margin-left:4px" onclick="selectAllSyncBiz(false)">☐ None</button>
+  </div>
+
+  <!-- MASTER SUPPLIERS -->
+  <div class="sync-section">
+    <h3>🏪 Master Suppliers</h3>
+    <p class="section-desc">Pre-loaded with Philippine government agencies. Add, edit, or remove as needed. These will be created in each selected business.</p>
+    <table class="master-table" id="masterSuppliersTable">
+      <thead><tr><th>Name</th><th>Code</th><th>TIN</th><th></th></tr></thead>
+      <tbody id="masterSuppliersBody"></tbody>
+    </table>
+    <button class="btn-add-row" onclick="addMasterRow('supplier')">+ Add Supplier</button>
+  </div>
+
+  <!-- MASTER CUSTOMERS -->
+  <div class="sync-section">
+    <h3>👥 Master Customers</h3>
+    <p class="section-desc">Standard customers to create in every business (e.g. Walk-in Customer, Cash Sale). Add your own common customers here.</p>
+    <table class="master-table" id="masterCustomersTable">
+      <thead><tr><th>Name</th><th>Code</th><th>TIN</th><th></th></tr></thead>
+      <tbody id="masterCustomersBody"></tbody>
+    </table>
+    <button class="btn-add-row" onclick="addMasterRow('customer')">+ Add Customer</button>
+  </div>
+
+  <!-- SYNC BUTTON + LOG -->
+  <div class="sync-section">
+    <h3>🚀 Sync to Selected Businesses</h3>
+    <p class="section-desc">Pushes all master suppliers and customers to every checked business. Existing records with the same name are skipped (deduplication).</p>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="btn-sync" id="btnSync" onclick="runSync()">🔄 Sync Now</button>
+      <label style="font-size:.8rem;display:flex;align-items:center;gap:6px">
+        <input type="checkbox" id="syncSuppliers" checked> Suppliers
+      </label>
+      <label style="font-size:.8rem;display:flex;align-items:center;gap:6px">
+        <input type="checkbox" id="syncCustomers" checked> Customers
+      </label>
+      <button class="btn btn-sm" onclick="document.getElementById('syncLog').textContent=''">Clear Log</button>
+    </div>
+    <div class="sync-log" id="syncLog">Ready — select businesses and click Sync Now.</div>
+  </div>
+
+</div>
+</div><!-- /view-sync -->
 
 <div id="view-onboard" style="display:none">
 <div class="container">
@@ -773,9 +856,12 @@
 function switchView(v) {
   document.getElementById('view-dashboard').style.display = v==='dashboard' ? '' : 'none';
   document.getElementById('view-onboard').style.display   = v==='onboard'   ? '' : 'none';
+  document.getElementById('view-sync').style.display      = v==='sync'      ? '' : 'none';
   document.getElementById('nav-dashboard').classList.toggle('active', v==='dashboard');
   document.getElementById('nav-onboard').classList.toggle('active',   v==='onboard');
+  document.getElementById('nav-sync').classList.toggle('active',      v==='sync');
   if (v==='dashboard' && allClients.length===0 && cfg.url && cfg.key) loadDashboard();
+  if (v==='sync') loadSyncView();
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -1533,9 +1619,262 @@ window.addEventListener('load', function() {
 
   renderIndustries();
   renderTaxTypes();
+
+  // Pre-load master lists so they're ready
+  const savedS = localStorage.getItem('tc_master_suppliers');
+  const savedC = localStorage.getItem('tc_master_customers');
+  masterSuppliers = savedS ? JSON.parse(savedS) : JSON.parse(JSON.stringify(DEFAULT_SUPPLIERS));
+  masterCustomers = savedC ? JSON.parse(savedC) : JSON.parse(JSON.stringify(DEFAULT_CUSTOMERS));
 });
 
-// Keep config bars in sync
+// ══════════════════════════════════════════════════════════════
+//  SYNC MASTERS
+// ══════════════════════════════════════════════════════════════
+
+const DEFAULT_SUPPLIERS = [
+  { name:'Bureau of Internal Revenue (BIR)',               code:'BIR',   tin:'' },
+  { name:'Social Security System (SSS)',                   code:'SSS',   tin:'000-000-000-000' },
+  { name:'Philippine Health Insurance Corp. (PhilHealth)', code:'PHIC',  tin:'' },
+  { name:'Home Development Mutual Fund (Pag-IBIG/HDMF)',   code:'HDMF',  tin:'' },
+  { name:'Bureau of Customs (BOC)',                        code:'BOC',   tin:'' },
+  { name:'Securities and Exchange Commission (SEC)',        code:'SEC',   tin:'' },
+  { name:'Department of Trade and Industry (DTI)',          code:'DTI',   tin:'' },
+  { name:'Local Government Unit (LGU)',                    code:'LGU',   tin:'' },
+  { name:'Meralco (Manila Electric Company)',              code:'MERALCO',tin:'' },
+  { name:'PLDT Inc.',                                      code:'PLDT',  tin:'' },
+  { name:'Globe Telecom',                                  code:'GLOBE', tin:'' },
+  { name:'Manila Water Company',                           code:'MNWD',  tin:'' },
+];
+
+const DEFAULT_CUSTOMERS = [
+  { name:'Walk-in Customer', code:'WALK-IN', tin:'' },
+  { name:'Cash Sale',        code:'CASH',    tin:'' },
+];
+
+let masterSuppliers = [];
+let masterCustomers = [];
+let syncBizList = [];
+
+function loadSyncView() {
+  // Load master lists from localStorage or defaults
+  const savedS = localStorage.getItem('tc_master_suppliers');
+  const savedC = localStorage.getItem('tc_master_customers');
+  masterSuppliers = savedS ? JSON.parse(savedS) : JSON.parse(JSON.stringify(DEFAULT_SUPPLIERS));
+  masterCustomers = savedC ? JSON.parse(savedC) : JSON.parse(JSON.stringify(DEFAULT_CUSTOMERS));
+  renderMasterTable('supplier');
+  renderMasterTable('customer');
+  loadSyncBusinesses();
+}
+
+async function loadSyncBusinesses() {
+  const container = document.getElementById('syncBizContainer');
+  container.innerHTML = '<div class="spinner"><div class="spin"></div> Loading…</div>';
+  try {
+    const businesses = await fetchBusinesses();
+    syncBizList = businesses;
+    renderSyncBizTable(businesses);
+  } catch(e) {
+    container.innerHTML = `<div class="alert warn">⚠️ Could not load businesses: ${e.message}<br>Make sure you are connected (Dashboard tab) first.</div>`;
+  }
+}
+
+function renderSyncBizTable(list) {
+  const container = document.getElementById('syncBizContainer');
+  if (!list.length) { container.innerHTML='<p style="color:var(--muted)">No businesses found.</p>'; return; }
+  const saved = JSON.parse(localStorage.getItem('tc_biz_keys') || '{}');
+  container.innerHTML = `<table class="biz-table">
+    <thead><tr><th style="width:36px"></th><th>Business Name</th><th>Business Key</th><th>API Key (per-business)</th></tr></thead>
+    <tbody>
+    ${list.map((b,i)=>{
+      const bname = b.name||b.Name||b.businessName||'Business '+(i+1);
+      const bkey  = b.key||b.Key||b.businessKey||b.id||'';
+      const savedKey = saved[bkey] || (bkey==='current' ? cfg.key : '');
+      return `<tr>
+        <td><input type="checkbox" class="sync-biz-chk" data-idx="${i}" checked></td>
+        <td>${bname}</td>
+        <td style="font-size:.72rem;color:var(--muted)">${bkey.length>20?bkey.slice(0,16)+'…':bkey}</td>
+        <td>
+          <input type="password" id="bizkey_${i}" placeholder="Paste Access Token for this business"
+            value="${savedKey}"
+            onchange="saveSyncBizKey('${bkey}', this.value)">
+          <span class="key-saved" id="keyok_${i}" style="display:${savedKey?'inline':'none'}">✓ saved</span>
+        </td>
+      </tr>`;
+    }).join('')}
+    </tbody></table>`;
+}
+
+function saveSyncBizKey(bizKey, apiKey) {
+  const keys = JSON.parse(localStorage.getItem('tc_biz_keys') || '{}');
+  if (apiKey) keys[bizKey] = apiKey;
+  else delete keys[bizKey];
+  localStorage.setItem('tc_biz_keys', JSON.stringify(keys));
+  // Show saved indicator
+  const table = document.querySelector('.biz-table');
+  if (table) {
+    const rows = table.querySelectorAll('tbody tr');
+    rows.forEach((row, i) => {
+      const inp = document.getElementById('bizkey_'+i);
+      const ok  = document.getElementById('keyok_'+i);
+      if (inp && ok) ok.style.display = inp.value ? 'inline' : 'none';
+    });
+  }
+}
+
+function selectAllSyncBiz(checked) {
+  document.querySelectorAll('.sync-biz-chk').forEach(c=>c.checked=checked);
+}
+
+function renderMasterTable(type) {
+  const list = type==='supplier' ? masterSuppliers : masterCustomers;
+  const tbody = document.getElementById('master'+capitalize(type)+'sBody');
+  tbody.innerHTML = list.map((item,i)=>`<tr>
+    <td><input type="text" value="${escHtml(item.name)}" oninput="updateMasterField('${type}',${i},'name',this.value)" placeholder="Name"></td>
+    <td style="width:90px"><input type="text" value="${escHtml(item.code)}" oninput="updateMasterField('${type}',${i},'code',this.value)" placeholder="Code"></td>
+    <td style="width:140px"><input type="text" value="${escHtml(item.tin)}" oninput="updateMasterField('${type}',${i},'tin',this.value)" placeholder="TIN (optional)"></td>
+    <td style="width:36px"><button class="btn-rm" onclick="removeMasterRow('${type}',${i})" title="Remove">✕</button></td>
+  </tr>`).join('');
+}
+
+function updateMasterField(type, idx, field, val) {
+  const list = type==='supplier' ? masterSuppliers : masterCustomers;
+  list[idx][field] = val;
+  saveMasterLists();
+}
+
+function addMasterRow(type) {
+  const list = type==='supplier' ? masterSuppliers : masterCustomers;
+  list.push({ name:'', code:'', tin:'' });
+  renderMasterTable(type);
+  saveMasterLists();
+}
+
+function removeMasterRow(type, idx) {
+  const list = type==='supplier' ? masterSuppliers : masterCustomers;
+  list.splice(idx, 1);
+  renderMasterTable(type);
+  saveMasterLists();
+}
+
+function saveMasterLists() {
+  localStorage.setItem('tc_master_suppliers', JSON.stringify(masterSuppliers));
+  localStorage.setItem('tc_master_customers', JSON.stringify(masterCustomers));
+}
+
+async function runSync() {
+  const btn = document.getElementById('btnSync');
+  const log = document.getElementById('syncLog');
+  log.textContent = '';
+
+  // Gather selected businesses
+  const selected = [];
+  const saved = JSON.parse(localStorage.getItem('tc_biz_keys') || '{}');
+  document.querySelectorAll('.sync-biz-chk').forEach((chk, i) => {
+    if (!chk.checked) return;
+    const b = syncBizList[i];
+    if (!b) return;
+    const bkey = b.key||b.Key||b.businessKey||b.id||'';
+    const apiKey = document.getElementById('bizkey_'+i)?.value || saved[bkey] || (bkey==='current'?cfg.key:'');
+    const bname = b.name||b.Name||b.businessName||'Business '+(i+1);
+    selected.push({ name: bname, bizKey: bkey, apiKey });
+  });
+
+  if (!selected.length) { syncLog('⚠️ No businesses selected.', 'err'); return; }
+
+  const doSuppliers = document.getElementById('syncSuppliers').checked;
+  const doCustomers = document.getElementById('syncCustomers').checked;
+  const baseUrl = cfg.url || localStorage.getItem('tc_url') || '';
+
+  if (!baseUrl) { syncLog('⚠️ No Manager.io URL — connect on the Dashboard tab first.', 'err'); return; }
+
+  btn.disabled = true;
+  syncLog(`Starting sync to ${selected.length} business(es)…\n`, 'info');
+
+  for (const biz of selected) {
+    if (!biz.apiKey) {
+      syncLog(`⚠️ [${biz.name}] No API key — skipped. Enter the business API key in the table above.`, 'err');
+      continue;
+    }
+    syncLog(`\n📂 [${biz.name}]`, 'info');
+
+    if (doSuppliers) {
+      syncLog(`  → Suppliers…`);
+      const existing = await listExisting(baseUrl, biz.apiKey, 'supplier');
+      let created=0, skipped=0;
+      for (const s of masterSuppliers) {
+        if (!s.name.trim()) continue;
+        if (existing.has(s.name.trim().toLowerCase())) { skipped++; continue; }
+        const ok = await pushRecord(baseUrl, biz.apiKey, 'supplier-form', {
+          Name: s.name, Code: s.code||undefined, TaxNumber: s.tin||undefined
+        });
+        ok ? created++ : null;
+      }
+      syncLog(`    ✓ ${created} created, ${skipped} skipped (already exist)`, 'ok');
+    }
+
+    if (doCustomers) {
+      syncLog(`  → Customers…`);
+      const existing = await listExisting(baseUrl, biz.apiKey, 'customer');
+      let created=0, skipped=0;
+      for (const c of masterCustomers) {
+        if (!c.name.trim()) continue;
+        if (existing.has(c.name.trim().toLowerCase())) { skipped++; continue; }
+        const ok = await pushRecord(baseUrl, biz.apiKey, 'customer-form', {
+          Name: c.name, Code: c.code||undefined, TaxNumber: c.tin||undefined
+        });
+        ok ? created++ : null;
+      }
+      syncLog(`    ✓ ${created} created, ${skipped} skipped (already exist)`, 'ok');
+    }
+  }
+
+  syncLog(`\n✅ Sync complete!`, 'ok');
+  btn.disabled = false;
+}
+
+async function listExisting(baseUrl, apiKey, type) {
+  const set = new Set();
+  try {
+    const endpoint = type==='supplier' ? 'supplier-batch' : 'customer-batch';
+    const r = await fetch(`${baseUrl}/api2/${endpoint}`, {
+      headers:{ 'X-API-KEY': apiKey, 'Accept':'application/json' }
+    });
+    if (!r.ok) return set;
+    const data = await r.json();
+    const list = Array.isArray(data) ? data : (data.suppliers || data.customers || data.items || []);
+    list.forEach(item => {
+      const n = item.name || item.Name || '';
+      if (n) set.add(n.toLowerCase());
+    });
+  } catch(e) {}
+  return set;
+}
+
+async function pushRecord(baseUrl, apiKey, endpoint, body) {
+  try {
+    const r = await fetch(`${baseUrl}/api2/${endpoint}`, {
+      method:'POST',
+      headers:{ 'X-API-KEY': apiKey, 'Content-Type':'application/json', 'Accept':'application/json' },
+      body: JSON.stringify(body)
+    });
+    return r.ok || r.status===201 || r.status===200;
+  } catch(e) { return false; }
+}
+
+function syncLog(msg, cls='') {
+  const log = document.getElementById('syncLog');
+  const span = document.createElement('span');
+  if (cls) span.className = cls;
+  span.textContent = msg + '\n';
+  log.appendChild(span);
+  log.scrollTop = log.scrollHeight;
+}
+
+function capitalize(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+function escHtml(s){ return (s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+// ══════════════════════════════════════════════════════════════
+//  Keep config bars in sync
 function syncConfig() {
   cfg.url = document.getElementById('cfgUrl').value.replace(/\/+$/,'');
   cfg.key = document.getElementById('cfgKey').value;
