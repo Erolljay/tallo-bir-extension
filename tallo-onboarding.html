@@ -623,6 +623,7 @@
     <p class="section-desc">Check the businesses you want to sync to. Each business needs its own API key (Settings → Access Tokens inside that business).</p>
     <div id="syncBizContainer"><div class="spinner"><div class="spin"></div> Loading businesses…</div></div>
     <button class="btn btn-sm btn-primary" style="margin-top:10px" onclick="loadSyncBusinesses()">↻ Reload</button>
+    <button class="btn btn-sm" style="margin-top:10px;margin-left:8px;background:var(--accent);color:#fff;border:none" onclick="bootstrapAll()">🚀 Install Extension to All Businesses</button>
     <button class="btn btn-sm" style="margin-top:10px;margin-left:8px" onclick="selectAllSyncBiz(true)">☑ All</button>
     <button class="btn btn-sm" style="margin-top:10px;margin-left:4px" onclick="selectAllSyncBiz(false)">☐ None</button>
   </div>
@@ -1868,6 +1869,86 @@ function syncLog(msg, cls='') {
   span.textContent = msg + '\n';
   log.appendChild(span);
   log.scrollTop = log.scrollHeight;
+}
+
+// ══════════════════════════════════════════════════════════════
+//  BOOTSTRAP — Install extension into all businesses via API4
+// ══════════════════════════════════════════════════════════════
+// Fixed UUID for this extension (consistent across all installs)
+const EXTENSION_UUID = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890';
+const EXTENSION_URL  = 'https://erolljay.github.io/tallo-bir-extension/tallo-onboarding.html';
+
+async function bootstrapAll() {
+  const baseUrl = cfg.url || localStorage.getItem('tc_url') || '';
+  const apiKey  = cfg.key || localStorage.getItem('tc_key') || '';
+  if (!baseUrl || !apiKey) {
+    alert('Connect to Manager.io first (Dashboard tab → enter URL and Account API Key → Connect & Load).');
+    return;
+  }
+
+  // Get selected businesses (or all if none checked)
+  const checked = document.querySelectorAll('.sync-biz-chk:checked');
+  const targets = [];
+  checked.forEach((chk, i) => {
+    const b = syncBizList[parseInt(chk.dataset.idx)];
+    if (b) targets.push(b.name || b.Name || b.businessName || 'Business '+(i+1));
+  });
+
+  if (!targets.length && syncBizList.length) {
+    // Fall back to all businesses
+    syncBizList.forEach((b,i) => targets.push(b.name||b.Name||b.businessName||'Business '+(i+1)));
+  }
+
+  if (!targets.length) {
+    alert('No businesses found. Load the Sync Masters tab first.');
+    return;
+  }
+
+  const confirmed = confirm(
+    `This will install the Tallo CPA Onboarding extension into ${targets.length} business(es):\n\n` +
+    targets.slice(0,8).join('\n') + (targets.length>8?'\n…and more':'') +
+    '\n\nContinue?'
+  );
+  if (!confirmed) return;
+
+  const log = document.getElementById('syncLog');
+  switchView('sync');
+  log.textContent = '';
+  syncLog(`🚀 Bootstrapping extension to ${targets.length} businesses…\n`, 'info');
+
+  let ok=0, fail=0;
+  for (const bizName of targets) {
+    try {
+      const r = await fetch(`${baseUrl}/api4/extension`, {
+        method: 'PUT',
+        headers: { 'X-API-KEY': apiKey, 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({
+          key: EXTENSION_UUID,
+          value: {
+            name: 'Tallo CPA Onboarding',
+            source: 1,
+            endpoint: EXTENSION_URL,
+            placement: '/'
+          },
+          business: bizName
+        })
+      });
+      if (r.ok || r.status===200) {
+        syncLog(`  ✓ ${bizName}`, 'ok');
+        ok++;
+      } else {
+        const err = await r.json().catch(()=>({}));
+        syncLog(`  ✗ ${bizName}: ${err.message||err.error||r.status}`, 'err');
+        fail++;
+      }
+    } catch(e) {
+      syncLog(`  ✗ ${bizName}: ${e.message}`, 'err');
+      fail++;
+    }
+  }
+
+  syncLog(`\n✅ Done — ${ok} installed, ${fail} failed.`, ok>0?'ok':'err');
+  if (ok>0) syncLog(`\nThe extension is now a Custom Button (placement /) in every installed business.`, 'info');
 }
 
 function capitalize(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
